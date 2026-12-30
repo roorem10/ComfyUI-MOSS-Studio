@@ -33,14 +33,14 @@ def main():
             if relative.as_posix() not in ROOT_FILES:
                 if len(relative.parts) < 2 or relative.parts[0] not in SOURCE_DIRS or path.suffix not in SUFFIXES:
                     continue
-            info = zipfile.ZipInfo("moss_studio/" + relative.as_posix(), date_time=(2026, 10, 21, 0, 0, 0))
+            info = zipfile.ZipInfo("moss_studio/" + relative.as_posix(), date_time=(2026, 12, 30, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             output.writestr(info, path.read_bytes(), compresslevel=9)
             count += 1
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    (directory / "SHA256SUMS.txt").write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
+    (directory / "SHA256SUMS.txt").write_text(f"{digest}  {archive.name}\n", encoding="utf-8", newline="\n")
     print(f"Created {archive.name}: {count} files, {archive.stat().st_size:,} bytes")
     print(f"SHA256 {digest}")
 

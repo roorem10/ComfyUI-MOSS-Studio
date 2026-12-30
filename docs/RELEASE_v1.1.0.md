@@ -11,9 +11,9 @@ A local browser interface for native MOSS image workflows in ComfyUI. Write a pr
 - Save/open Studio projects and export the workflow used for a result.
 - Showcase screenshots, full example prompt and a loadable starter project.
 
-## Installation
+## Installation (historical)
 
-Download `MOSS_Image_Studio-v1.1.0.zip` and extract it. Stop ComfyUI, copy the extracted `moss_studio` folder into your `custom_nodes` directory, and start ComfyUI again. Open **Extensions → Open MOSS Studio** or add `/moss-studio` to your running ComfyUI server's address.
+The original GitHub upload did not publish a v1.1.0 release ZIP. For a packaged release, see [v1.2.0](RELEASE_v1.2.0.md). Stop ComfyUI, copy the extracted `moss_studio` folder into your `custom_nodes` directory, and start ComfyUI again. Open **Extensions → Open MOSS Studio** or add `/moss-studio` to your running ComfyUI server's address.
 
 ComfyUI and the required MOSS models must be installed separately. There are no extra runtime package-install commands for this add-on. Read the repository README for model download links and detailed folder instructions.
 

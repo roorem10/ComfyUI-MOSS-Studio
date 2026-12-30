@@ -1,8 +1,8 @@
 # MOSS Image Studio — start here
 
-**Version 1.1.0 — tested successfully by the project owner. Image-to-image remains labeled Experimental.**
+**Version 1.2.0** · [Release notes](RELEASE_v1.2.0.md) · [Validation](VALIDATION.md)
 
-If you already installed an earlier version: stop ComfyUI, replace its existing `custom_nodes/moss_studio` folder with the `moss_studio` folder in this ZIP, and start ComfyUI again. Refresh the Studio page; on Windows, use Ctrl+F5 if it still shows v1.0. Keep only one installed copy. Projects saved with version 1.0 can still be opened.
+If you already installed an earlier version: stop ComfyUI, replace its existing `custom_nodes/moss_studio` folder with the `moss_studio` folder in this ZIP, and start ComfyUI again. Refresh the Studio page; on Windows, use Ctrl+F5 if it still shows an earlier version. Keep only one installed copy. Projects saved with version 1.0 can still be opened.
 
 This gives your existing MOSS image workflow an ordinary browser interface: a prompt box, model menu, image settings, a Generate button and an image preview.
 
@@ -67,7 +67,7 @@ The model menu supports all four MOSS variants from your workflow, provided they
 | --- | --- | --- |
 | Diffusion model, choose one | `moss_image_sft_int8_convrot.safetensors`, `moss_image_sft_bf16.safetensors`, `moss_image_base_int8_convrot.safetensors`, or `moss_image_base_bf16.safetensors` | `diffusion_models` |
 | Text encoder | `qwen3.5_9b_w4a8_gptq.safetensors`; the workflow also mentions `qwen3.5_9b_int8_convrot.safetensors` as an alternative | `text_encoders` |
-| VAE | `flux2-vae.safetensors` | `vae` |
+| VAE | `flux2-vae.safetensors` or `flux2-vae_small.safetensors` for Quick Preview | `vae` |
 
 Studio uses the installed file lists reported by ComfyUI, including configured extra model locations. It does not move or download models. Model filenames above come from your supplied workflow; select the actual installed matching file, including its subfolder, when needed.
 
@@ -89,6 +89,13 @@ An installed-model check does not prove the render will fit in GPU memory. If ge
 
 ## 7. Everyday controls
 
+**Generation presets** change the checkpoint, VAE, text encoder, dimensions and sampling settings. Each starts with one image, AuraFlow shift 5, flow sampling, single layer 22 and text denoise 1. Quick Preview applies guidance for the first half of sampling. Balanced and Cinematic apply it for the full run. See the [preset table](../README.md#new-in-120). Presets preserve your prompts, seed, source, image-to-image strength and output prefix. The size menu below the model changes dimensions alone.
+
+Missing models have links under the status message. Save each file into the indicated model directory. A single matching filename in a nested folder is recognized. When multiple copies exist, choose the intended path manually. Memory guidance considers canvas size, batch and BF16 usage. It does not measure free GPU memory.
+
+**Prompt library** saves the positive and negative prompts as a named pair. Choose an entry and select **Load pair**, or change the name and select **Rename**. Deleting a pair asks for confirmation. A theme switch in the header persists across visits.
+
+
 - **Prompt / negative prompt:** what to include and leave out. Both start with the text saved in your JSON.
 - **Image size:** presets or custom width and height. Custom dimensions must be multiples of 16 and within the installed node's limits.
 - **Seed:** leave it fixed for repeatable settings, enable **Random each time**, or click the circular-arrow button for a new number. Seeds are limited to integers JavaScript can store exactly.
@@ -96,14 +103,14 @@ An installed-model check does not prove the render will fit in GPU memory. If ge
 - **Cancel this job:** removes this job if queued. It interrupts a running job by ID when your ComfyUI version supports that safely. On older versions, it explains that you need to use ComfyUI's own Stop control for a running job.
 - **Expand image:** opens the result larger. Press Escape or click the close button to return.
 
-Studio opens at **768 × 768 for a first test**. Your uploaded graph was saved at **2560 × 1088**; that size is available as **Original workflow**. The other original settings, including your positive and negative prompts, model, seed, 50 steps, CFG 3, AuraFlow shift 5 and skipped single layer 22, are retained. **Restore all original workflow settings** also restores the original large size.
+Studio opens at **768 × 768 for a first test**. Your uploaded graph was saved at **2560 × 1088**; that size is available as **Cinematic**. The other original settings, including your positive and negative prompts, model, seed, 50 steps, CFG 3, AuraFlow shift 5 and skipped single layer 22, are retained. **Restore all original workflow settings** also restores the original large size.
 
 ## 7a. Try experimental image-to-image
 
-This mode starts from an uploaded picture. It uses your installed MOSS model and VAE plus standard ComfyUI image-loading, resizing and encoding nodes. It does not require a community extension or an editing LoRA. The owner has reported successful testing. Image-to-image remains Experimental because output preservation and editing quality vary with the source and settings.
+This mode starts from an uploaded picture. It uses your installed MOSS model and VAE plus standard ComfyUI image-loading, resizing and encoding nodes. It does not require a community extension or an editing LoRA. The owner reported successful testing of the earlier version. Image-to-image remains Experimental because output preservation and editing quality vary with the source and settings.
 
 1. At the top of the settings, change **Generation method** to **Image to image · Experimental**.
-2. Click **Choose source image** and select a PNG, JPG or WebP smaller than 32 MB. Wait until the upload completes. Studio sends it to your running ComfyUI server and stores it in ComfyUI's input folder under a unique filename.
+2. Click **Choose or relink source** and select a PNG, JPG or WebP up to 32 MiB. Wait until the upload completes. Studio sends it to your running ComfyUI server and stores it in ComfyUI's input folder under a unique filename.
 3. Choose a small output size. **Use source proportions** adjusts the output dimensions to approximately match the source's shape while keeping roughly the current output pixel count. Dimensions are rounded to multiples of 16.
 4. Choose how the source fits the output: **Crop center** preserves proportions but can trim the edges; **Stretch** retains the edges but can distort shapes. The source preview shows that fit.
 5. Describe the complete image you want in the prompt, including the parts you want to keep. This mode does not promise reliable instruction-based edits such as “change only the jacket.”
@@ -118,16 +125,36 @@ Image-to-image can alter faces, hands, text, colors and composition. It redraws 
 
 The included [image-to-image research notes](IMAGE_TO_IMAGE_RESEARCH.md) explains the community editing and control projects found during the October 21, 2026 review, and why they are separate from this initial experimental mode.
 
-## 8. Save, reopen and export
+## 8. Results and comparisons
 
-- **Save project:** downloads the current settings as JSON. Later, click **Open project** to load that file into Studio.
+- **Generation history** keeps up to 30 completed runs on the current browser and server address. Click a preview to view its images, or **Reuse settings** to restore the prompt, model and actual seed with randomization turned off.
+- **Pin as A** keeps one image in this tab. Select a different thumbnail or history result, choose **Compare A/B** and drag the divider. Use the range control for keyboard comparison. Images fit the same frame at their original proportions.
+- **Use as source** copies the selected output into ComfyUI input under a new name and switches to image-to-image. Choose a strength and generate when ready.
+- **Download batch ZIP** appears for multiple outputs. It preserves the original file bytes with numbered filenames, up to 256 images or 512 MiB total. Use smaller batches if the browser runs low on memory.
+
+History uses output filenames. A moved or deleted image may no longer display. Removing or clearing history leaves the image files on disk. On a shared machine remember that browser storage can contain prompts and settings. Removing history does not clear the current project, tab or prompt library.
+
+## 9. Save, reopen and export
+
+- **Save project:** downloads the current settings as JSON. Later, click **Open project or workflow** to load that file into Studio.
 - **Save result project:** saves the exact settings and seed used for the displayed result, even if you have changed the form since generating it.
 - **Export workflow:** downloads the displayed result's ComfyUI graph, with its actual settings. Drag that exported JSON into ComfyUI if you want to inspect the graph.
-- **Technical details:** saves the API prompt, settings and ComfyUI history response for troubleshooting.
+- **Technical details** downloads available API inputs and job details. Reopening history reconstructs the graph from saved controls. The original server response may no longer be available.
+- **Save portable project with source** in image-to-image mode embeds a PNG, JPEG or WebP up to 32 MiB. The picture can include metadata. Only share the file with someone who should see the original. When opening it, confirm the upload to the connected ComfyUI. This makes a new input copy. Keep your rendered outputs and model files separately.
+- **Open project or workflow** accepts version 1 settings files, version 2 portable projects and compatible MOSS UI graphs up to 48 MiB. The three [companion presets](https://github.com/roorem10/ComfyUI-MOSS-Image-Workflow/tree/v1.1/workflows) are supported. Imported graph settings replace the current prompt and seed. A matching graph topology is required. API prompts, conflicting widget values, custom processing chains and arbitrary nodes are rejected. The existing ComfyUI editor stays unchanged.
 
-Project files hold settings and output filenames, not the image data or AI model files. Download the PNG separately. Everyday form settings are also stored in this browser. Refreshing the same tab can resume tracking its last known job while that job remains in ComfyUI's queue/history. Closing the tab does not cancel a submitted job. Browser storage can be cleared or unavailable, so use **Save project** for settings you want to keep.
+Studio keeps everyday settings, prompt pairs, recent history and the most recent pending job in local browser storage. Opening the same server address resumes tracking an accepted job when the server still has it. A second tab uses its own active job first. Reconnecting does not submit a duplicate. If the initial submission never returned a job ID, inspect the ComfyUI queue before retrying. Save important settings as files in case storage is unavailable or cleared.
 
-Changing settings here does not change the widgets in an already-open ComfyUI graph. Changes made in the graph editor likewise do not automatically update Studio. Studio uses the supplied bundled graph; its project loader accepts Studio project files, not arbitrary ComfyUI workflows.
+## Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| Ctrl or Cmd + Enter | Generate if ready |
+| Ctrl or Cmd + S | Save standard project |
+| Ctrl or Cmd + O | Open a project or compatible graph |
+| Left / right outside input fields | Previous / next batch image |
+| / | Focus the positive prompt |
+| Esc | Close the expanded image or comparison |
 
 ## Troubleshooting
 
@@ -140,7 +167,7 @@ Changing settings here does not change the widgets in an already-open ComfyUI gr
 | No progress percentage for a while | ComfyUI may be loading models or running a stage without step progress. Keep it running. HTTP polling still checks completion if live progress is unavailable. |
 | “Submission not confirmed” | Open ComfyUI and inspect its queue before clicking Generate again. A lost response can occur after a job was accepted; Studio never automatically resubmits it. |
 | An image was generated but cannot be loaded later | Its file may have been moved or deleted from ComfyUI's output folder. Keep downloaded copies of important results. |
-| Settings seem different after reopening | Browser settings are remembered. Use Restore all original workflow settings or Open project to choose a known starting point. |
+| Settings seem different after reopening | Browser settings are remembered. Use Restore all original workflow settings or Open project or workflow to choose a known starting point. |
 
 To uninstall: stop ComfyUI, move `moss_studio` out of its `custom_nodes` directory, and restart. Your models, original workflow and generated images are separate from this add-on.
 
@@ -148,7 +175,7 @@ To uninstall: stop ComfyUI, move `moss_studio` out of its `custom_nodes` directo
 
 The package passes JavaScript syntax checks, sixteen workflow-adapter tests, one application integration test and six Python route tests. These cover original graph connections, settings and seed mapping, unavailable components, invalid inputs, output batches, error/cancellation history, asset routes and cancellation scoped to one job. New checks cover the image-to-image connections, saved graph link consistency, resizing, batch count, strength validation, missing image nodes and returning to text-to-image.
 
-The project owner reported successful local testing and supplied the completed text-to-image showcase. Automated checks use node-schema fixtures, a simulated browser DOM/HTTP API and a stub queue; they do not load model weights. Test a small image on your own setup before using larger settings. See [validation notes](VALIDATION.md).
+The owner supplied the earlier v1.1.0 text-to-image showcase. See [1.2.0 validation](VALIDATION.md). Automated checks use node-schema fixtures, a simulated browser DOM/HTTP API and a stub queue; they do not load model weights. Test a small image on your own setup before using larger settings. See [validation notes](VALIDATION.md).
 
 ## Technical references
 

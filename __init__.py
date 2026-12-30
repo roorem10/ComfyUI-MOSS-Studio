@@ -9,7 +9,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {}
 WEB_DIRECTORY = "./js"
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 ROOT = Path(__file__).resolve().parent
 routes = PromptServer.instance.routes
@@ -24,7 +24,7 @@ async def moss_studio_index(request):
 @routes.get("/moss-studio/assets/{name}")
 async def moss_studio_asset(request):
     name = request.match_info["name"]
-    if name not in {"style.css", "app.mjs", "workflow.mjs"}:
+    if name not in {"style.css", "library.css", "app.mjs", "workflow.mjs", "library.mjs", "files.mjs"}:
         raise web.HTTPNotFound()
     path = ROOT / "web" / name
     content_type = "text/css" if name.endswith(".css") else "text/javascript"

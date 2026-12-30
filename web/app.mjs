@@ -1,19 +1,36 @@
-import { fields, projectKeys, img2imgNodeTypes, defaults, patchGraph, compileWorkflow, historyResult, randomSeed } from './workflow.mjs';
+import { createLibrary } from './library.mjs';
+import { SOURCE_MAX, validateSource, portableProject, readProject, batchZip } from './files.mjs';
+import { imageToImageGraph, presets, applyPreset, importWorkflow, memoryWarning, modelDownload, validateSettings, fields, projectKeys, img2imgNodeTypes, defaults, patchGraph, compileWorkflow, historyResult, randomSeed } from './workflow.mjs';
 
 const $ = id => document.getElementById(id);
 const form = $('settings');
 const ROOT = new URL('../', document.baseURI).pathname.replace(/\/$/, '');
 const apiPath = path => ROOT + path;
+function storageFor(key) {
+  try { return globalThis[key]; } catch { return null; }
+}
+const localStorage=storageFor('localStorage'), sessionStorage=storageFor('sessionStorage');
+const PENDING = 'moss-studio.pending.v1';
+const THEME = 'moss-studio.theme';
+let selected = 0, library, checking = false, exporting = false, zipping = false;
 const STORE = 'moss-studio.settings.v1';
 const JOB = 'moss-studio.job.v1';
 let graph, original, schema = {}, state = {}, ready = false, busy = false, uploading = false, active = null, result = null;
 let socket, pollTimer, tickTimer, monitoring = false, missed = 0, absent = 0;
-const clientId = crypto.randomUUID();
+const clientId = uniqueID();
+function uniqueID() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), v => v.toString(16).padStart(2,'0')).join('');
+}
 const expectedModels = ['moss_image_sft_int8_convrot.safetensors', 'moss_image_sft_bf16.safetensors', 'moss_image_base_int8_convrot.safetensors', 'moss_image_base_bf16.safetensors'];
 
 function stored(storage, key) { try { return JSON.parse(storage.getItem(key)); } catch { return null; } }
 function persist(storage, key, value) { try { storage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } }
-function showError(error) { $('error').textContent = error.message || String(error); $('error').hidden = false; }
+function showError(error) {
+  $('error').textContent = error.message || String(error);
+  $('error').hidden = false;
+  if (globalThis.innerWidth <= 760) $('error').scrollIntoView?.({block:'nearest'});
+}
 function clearError() { $('error').hidden = true; $('error').textContent = ''; }
 function errorMessage(body) {
   const lines = [typeof body.error === 'string' ? body.error : body.error?.message || body.error?.details || 'ComfyUI rejected this request.'];
@@ -34,13 +51,62 @@ function setConnection(ok, label) {
   $('connection').replaceChildren(Object.assign(document.createElement('i'), {ariaHidden:'true'}), document.createTextNode(label));
 }
 function notice(text, warn = false) { $('notice').textContent = text; $('notice').className = 'notice' + (warn ? ' warn' : ''); }
-function updateGenerate() { $('generate').disabled = !ready || busy || uploading; }
+function updateGenerate() {
+  $('generate').disabled = !ready || busy || uploading || checking;
+  $('portable').disabled = !graph || $('mode').value !== 'img2img' || !$('source_image').value || uploading || exporting;
+  $('use-source').disabled = !result || uploading || checking;
+  $('recheck').disabled = !graph || checking || uploading;
+  $('source-file').disabled = !graph || checking || uploading;
+  for (const name of ['load-project','save-project','restore','original-prompt',...Object.keys(presets)]) {
+    $(name).disabled = !graph || uploading || checking;
+  }
+}
 function getSpec(key) {
   const [id, name] = fields[key];
   const type = graph.nodes.find(n => n.id === id).type;
   return schema[type]?.input?.required?.[name] || schema[type]?.input?.optional?.[name];
 }
-function choices(key) { const spec = getSpec(key); return Array.isArray(spec?.[0]) ? spec[0] : []; }
+function choices(key) {
+  const spec = getSpec(key);
+  return Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options || [];
+}
+function resolveModels(settings) {
+  const next = {...settings};
+  for (const key of ['model','encoder','vae']) {
+    const name = next[key], available = choices(key);
+    if (!name || available.includes(name)) continue;
+    const matches = available.filter(v => v.split(/[\\/]/).pop() === name.split(/[\\/]/).pop());
+    if (matches.length === 1) next[key] = matches[0];
+  }
+  return next;
+}
+function installationHints() {
+  const panel = $('install-hints');
+  panel.replaceChildren();
+  $('file-checks').replaceChildren();
+  for (const key of ['model','encoder','vae']) {
+    const installed=choices(key).includes(state[key]);
+    addCheck(installed, key + ' · ' + state[key], $('file-checks'));
+    if (!state[key] || installed) continue;
+    const link = document.createElement('a'), file = modelDownload(state[key]);
+    link.href = file?.url || 'https://huggingface.co/Comfy-Org/MOSS-Image/tree/main';
+    link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.textContent = file ? `Download ${file.name} into models/${file.directory}/` : `Browse files for missing ${key}`;
+    panel.append(link);
+  }
+  panel.hidden = !panel.children.length;
+  if (!panel.hidden) panel.append(document.createTextNode('After installing, restart ComfyUI and click Check again.'));
+}
+function renderGuidance() {
+  const warning = memoryWarning(state);
+  $('memory').textContent = warning; $('memory').hidden = !warning;
+  for (const [key, preset] of Object.entries(presets)) {
+    const expected = resolveModels(preset.settings);
+    const matched = Object.keys(expected).every(k => state[k] === expected[k]);
+    $(key).setAttribute('aria-pressed',String(matched));
+  }
+  installationHints();
+}
 function modelLabel(name) {
   const file = name.split(/[\\/]/).pop();
   const type = /_sft_/i.test(file) ? 'SFT' : 'Base';
@@ -90,8 +156,7 @@ function updateMode() {
   const source = $('source_image').value;
   $('source-preview-frame').hidden = !source;
   if (source) {
-    const parts = source.split('/'); const filename=parts.pop();
-    const src=imageURL({filename,subfolder:parts.join('/'),type:'input'});
+    const src=imageURL(sourceDescriptor(source));
     if ($('source-preview').getAttribute('src') !== src) $('source-preview').src=src;
   } else $('source-preview').removeAttribute('src');
   $('source-preview-frame').style.aspectRatio = `${$('width').value || 768} / ${$('height').value || 768}`;
@@ -99,7 +164,7 @@ function updateMode() {
 }
 function readyNotice() {
   if ($('mode').value === 'img2img') notice('Experimental image-to-image is ready to test. Character identity, fine details and precise edits may change.',true);
-  else notice('Ready to create. Keep ComfyUI running. A 768 × 768 test is a good place to start.');
+  else notice(`Ready · ${state.width} × ${state.height} · ${state.steps} steps · ${state.sampler} / ${state.scheduler}`);
 }
 function updateSize() {
   const w = Number($('width').value), h = Number($('height').value);
@@ -110,24 +175,31 @@ function updateSize() {
 }
 function saveLocal() {
   readForm();
+  if (Object.values(state).some(v => typeof v === 'number' && !Number.isFinite(v))) {
+    $('autosave').textContent = 'Complete numeric fields to save'; return;
+  }
   $('autosave').textContent = persist(localStorage, STORE, {settings:state, randomize:$('randomize').checked}) ? 'Saved in this browser' : 'Browser storage unavailable';
 }
-function addCheck(ok, label) {
+function addCheck(ok, label, panel=$('checks')) {
   const row = document.createElement('div'); row.className = 'check-row ' + (ok ? 'ok' : 'bad');
-  row.textContent = `${ok ? '✓' : '!'} ${label}`; $('checks').append(row);
+  row.textContent = `${ok ? '✓' : '!'} ${label}`; panel.append(row);
 }
 async function checkConnection() {
   if (!graph) return;
-  ready = false; updateGenerate(); $('recheck').disabled = true;
+  checking = true; ready = false; updateGenerate(); $('recheck').disabled = true;
   $('checks').replaceChildren();
   try {
     const types = [...new Set(graph.nodes.filter(n => n.type !== 'Note').map(n => n.type))];
-    const nodes = await Promise.all([...new Set([...types,...img2imgNodeTypes])].map(type => request('/object_info/' + encodeURIComponent(type))));
+    schema = {};
+    const nodes = await Promise.all([...new Set([...types,...img2imgNodeTypes])].map(async type => {
+      try { return await request('/object_info/' + encodeURIComponent(type)); }
+      catch (e) { if (types.includes(type)) throw e; return {}; }
+    }));
     schema = Object.assign({}, ...nodes);
     let missing = false;
     for (const type of types) { addCheck(Boolean(schema[type]), type); if (!schema[type]) missing = true; }
     for (const type of img2imgNodeTypes) addCheck(Boolean(schema[type]), `Experimental image-to-image: ${type}`);
-    readForm();
+    state = resolveModels(readForm());
     fillSelect('model', choices('model').filter(n => /moss[_-]image/i.test(n)), expectedModels, modelLabel);
     fillSelect('encoder', choices('encoder').filter(n => /qwen3[._]5/i.test(n)));
     fillSelect('vae', choices('vae').filter(n => /flux2/i.test(n)));
@@ -143,10 +215,11 @@ async function checkConnection() {
           el[property] = Math.min(spec[1][property], Number.MAX_SAFE_INTEGER);
       }
     }
-    for (const key of ['model','encoder','vae']) addCheck(choices(key).includes(state[key]), `${key}: ${state[key]}`);
     setConnection(true, 'ComfyUI connected');
     if (missing) throw new Error('Required workflow nodes are missing. Update ComfyUI core, restart it, then click Check again.');
+    renderGuidance();
     compileWorkflow(graph, readForm(), schema);
+    validateSettings(state);
     ready = true;
     readyNotice();
   } catch (error) {
@@ -154,23 +227,29 @@ async function checkConnection() {
     if (!Object.keys(schema).length) setConnection(false, 'Connection unavailable');
     notice(error.message, true);
     $('diagnostics').open = true;
-  } finally { $('recheck').disabled = false; updateGenerate(); }
+  } finally { checking = false; $('recheck').disabled = false; updateGenerate(); }
 }
 function revalidate() {
-  if (!Object.keys(schema).length) return;
+  if (checking || !graph) return;
+  if (!Object.keys(schema).length) { ready=false; updateGenerate(); return; }
   try {
-    compileWorkflow(graph, readForm(), schema); ready = true;
+    renderGuidance();
+    compileWorkflow(graph, readForm(), schema);
+    validateSettings(state); ready = true;
     readyNotice();
   } catch (error) { ready = false; notice(error.message, true); }
   updateGenerate();
 }
 function downloadJSON(name, data) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:'application/json'}));
+  downloadBlob(name, new Blob([JSON.stringify(data,null,2)], {type:'application/json'}));
+}
+function downloadBlob(name, blob) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a'); link.href = url; link.download = name; link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 function project(settings, run = null) {
-  return {format:'moss-studio-project', version:1, studio_version:'1.1.0', workflow_id:graph.id,
+  return {format:'moss-studio-project', version:1, studio_version:'1.2.0', workflow_id:graph.id,
     saved_at:new Date().toISOString(), settings, randomize:run ? false : $('randomize').checked,
     result:run ? {prompt_id:run.prompt_id, images:result?.images || [], started_at:run.startedAt} : undefined};
 }
@@ -179,6 +258,8 @@ function imageURL(image) {
 }
 function selectImage(index) {
   const image = result.images[index], url = imageURL(image);
+  selected = index;
+  library?.select(image);
   $('result-image').src = url; $('result-image').alt = `MOSS image ${index + 1}: ${result.run.settings.prompt.slice(0, 180)}`;
   $('result-image').hidden = false; $('empty').hidden = true; $('expand').hidden = false;
   $('download-image').href = url; $('download-image').download = image.filename;
@@ -187,6 +268,8 @@ function selectImage(index) {
 }
 function showResult(outcome, run) {
   result = {...outcome, run};
+  $('batch-zip').hidden = outcome.images.length < 2;
+  $('use-source').disabled = uploading;
   $('thumbnails').replaceChildren();
   if (outcome.images.length > 1) outcome.images.forEach((image, index) => {
     const button = document.createElement('button'); button.type = 'button'; button.ariaLabel = `View image ${index + 1}`;
@@ -223,6 +306,7 @@ function connectSocket() {
   socket.onerror = () => {};
 }
 function endJob(label) {
+  if (active && stored(localStorage,PENDING)?.prompt_id === active.prompt_id) persist(localStorage,PENDING,null);
   busy = false; active = null; clearTimeout(pollTimer); clearInterval(tickTimer);
   $('job-state').textContent = label; $('cancel').hidden = true;
   $('progress').max = 1; $('progress').value = label === 'Image complete' ? 1 : 0;
@@ -235,11 +319,14 @@ async function monitor() {
   try {
     const history = await request('/history/' + encodeURIComponent(run.prompt_id));
     if (active !== run) return;
-    missed = 0; setConnection(true, 'ComfyUI connected');
+    if (missed) clearError();
+    setConnection(true, 'ComfyUI connected');
     const outcome = historyResult(history, run.prompt_id);
     if (outcome && ['complete','error','cancelled'].includes(outcome.state)) {
       if (outcome.state === 'complete') {
-        showResult(outcome, run); persist(sessionStorage, JOB, {...run, completed:true});
+        showResult(outcome,run);
+        if (!run.completed) library?.remember(run,outcome.images);
+        persist(sessionStorage, JOB, {...run, completed:true});
         endJob('Image complete'); $('job-detail').textContent = 'Saved by ComfyUI. Your image is ready below.';
       } else {
         persist(sessionStorage, JOB, null); endJob(outcome.state === 'cancelled' ? 'Job cancelled' : 'Generation failed');
@@ -249,6 +336,7 @@ async function monitor() {
     }
     const queue = await request('/queue');
     if (active !== run) return;
+    missed = 0;
     const running = (queue.queue_running || []).some(row => row[1] === run.prompt_id);
     const position = (queue.queue_pending || []).findIndex(row => row[1] === run.prompt_id);
     if (running || position >= 0) absent = 0; else absent++;
@@ -285,16 +373,19 @@ form.addEventListener('submit', async event => {
   clearError(); busy = true; updateGenerate();
   try {
     if ($('randomize').checked) $('seed').value = randomSeed();
-    const settings = readForm(); saveLocal();
+    const settings = validateSettings(readForm()); saveLocal();
     const compiled = compileWorkflow(graph, settings, schema);
     const run = {settings:{...settings}, startedAt:Date.now(), workflow:compiled.workflow, prompt:compiled.prompt};
     $('job-panel').hidden = false; $('job-state').textContent = 'Submitting'; $('job-detail').textContent = 'Sending your image to ComfyUI…';
     $('progress').removeAttribute('value'); $('cancel').hidden = true;
     // No automatic retries: a failed response may still mean the job was accepted.
     const response = await post('/prompt', {prompt:compiled.prompt, client_id:clientId,
-      extra_data:{extra_pnginfo:{workflow:compiled.workflow}, moss_studio:{version:'1.1.0', settings}}});
+      extra_data:{extra_pnginfo:{workflow:compiled.workflow}, moss_studio:{version:'1.2.0', settings}}});
     if (!response.prompt_id) throw new Error('ComfyUI returned no job ID. Check its queue before submitting again.');
-    run.prompt_id = response.prompt_id; persist(sessionStorage, JOB, run); track(run);
+    run.prompt_id = response.prompt_id;
+    persist(sessionStorage,JOB,run);
+    persist(localStorage,PENDING,{prompt_id:run.prompt_id,settings,startedAt:run.startedAt});
+    track(run);
   } catch (error) {
     busy = false; updateGenerate();
     $('job-state').textContent = 'Submission not confirmed';
@@ -322,24 +413,83 @@ $('original-prompt').onclick = () => { $('prompt').value = original.prompt; save
 $('restore').onclick = () => {
   applyState(original); $('randomize').checked = false; saveLocal(); checkConnection();
 };
-$('save-project').onclick = () => downloadJSON('MOSS-Studio-Project.json', project(readForm()));
+function useSettings(settings, randomize) {
+  applyState(resolveModels(settings));
+  $('randomize').checked = randomize;
+  saveLocal();
+  clearError();
+  revalidate();
+  updateGenerate();
+}
+for (const key of Object.keys(presets)) {
+  $(key).onclick = () => {
+    const next = applyPreset(readForm(),key);
+    useSettings(next,$('randomize').checked);
+  };
+}
+function sourceDescriptor(name) {
+  const parts = name.replaceAll('\\','/').split('/');
+  return {type:'input',filename:parts.pop(),subfolder:parts.join('/')};
+}
+async function imageBlob(image) {
+  const response = await fetch(imageURL(image),{cache:'no-store',signal:AbortSignal.timeout(120000)});
+  if (!response.ok) throw new Error('Image unavailable. Check the file in your ComfyUI input or output folder.');
+  const blob = await response.blob();
+  if (!/^image\/(png|jpeg|webp)$/.test(blob.type)) throw new Error('Expected a PNG, JPEG or WebP image.');
+  return blob;
+}
+$('portable').onclick = async () => {
+  if (exporting || uploading) return;
+  exporting = true; updateGenerate(); clearError();
+  const button = $('portable'), label = button.textContent;
+  try {
+    button.textContent = 'Packing source image…';
+    const doc = project(validateSettings(readForm()));
+    const source = await imageBlob(sourceDescriptor(doc.settings.source_image));
+    downloadJSON('MOSS-Studio-Portable.json', await portableProject(doc,source));
+  } catch (error) { showError(error); }
+  finally { exporting=false; button.textContent=label; updateGenerate(); }
+};
+$('batch-zip').onclick = async () => {
+  if (zipping || !result) return;
+  zipping = true; clearError();
+  const button=$('batch-zip'), label=button.textContent, images=result.images.slice();
+  button.disabled = true;
+  try {
+    button.textContent='Preparing ZIP…';
+    const zip=await batchZip(images,imageBlob,(done,total) => {
+      button.textContent=`Packing ${done} / ${total}`;
+    });
+    downloadBlob('MOSS-Studio-Batch.zip',zip);
+  } catch(error) { showError(error); }
+  finally { button.textContent=label; button.disabled=false; zipping=false; }
+};
+$('save-project').onclick = () => {
+  try { downloadJSON('MOSS-Studio-Project.json',project(validateSettings(readForm()))); }
+  catch (error) { showError(error); }
+};
 $('load-project').onclick = () => $('project-file').click();
 $('project-file').onchange = async event => {
-  const file = event.target.files[0]; if (!file) return;
+  const file = event.target.files[0]; if (!file || uploading) return;
   try {
-    if (file.size > 2_000_000) throw new Error('Project file is too large. Choose a MOSS Studio project JSON.');
+    if (file.size > SOURCE_MAX * 1.5) throw new Error('Choose a Studio project or compatible workflow up to 48 MiB.');
     const data = JSON.parse(await file.text());
-    if (data.format !== 'moss-studio-project' || data.version !== 1 || data.workflow_id !== graph.id || !data.settings || typeof data.settings !== 'object')
-      throw new Error('Choose a version 1 MOSS Studio project saved from this workflow.');
-    for (const [key,value] of Object.entries(data.settings)) {
-      if (!projectKeys.includes(key)) continue;
-      const numeric = typeof original[key] === 'number';
-      if ((numeric && (typeof value !== 'number' || !Number.isFinite(value))) || (!numeric && typeof value !== 'string')) throw new Error(`Invalid project setting: ${key}`);
+    const doc = data?.format === 'moss-studio-project' ? readProject(data,graph)
+      : {settings:importWorkflow(data,graph),randomize:false};
+    if (doc.source) {
+      if (!globalThis.confirm('Restore this project and upload its embedded source image to the current ComfyUI server?')) return;
+      await changeSource(() => doc.source,doc);
+    } else {
+      useSettings(doc.settings,doc.randomize);
+      $('upload-status').textContent = doc.settings.source_image ?
+        'This project references a file in ComfyUI/input. Choose it again if it is missing.' :
+        'PNG, JPEG or WebP · up to 32 MiB';
+      await checkConnection();
     }
-    applyState(data.settings); $('randomize').checked = Boolean(data.randomize); saveLocal(); clearError(); await checkConnection();
   } catch (error) { showError(error); }
   finally { event.target.value = ''; }
 };
+
 $('save-result-project').onclick = () => downloadJSON('MOSS-Studio-Result-Project.json', project(result.run.settings, result.run));
 $('export-workflow').onclick = () => downloadJSON('MOSS-Studio-Result-Workflow.json', result.run.workflow || patchGraph(graph,result.run.settings));
 $('export-details').onclick = () => downloadJSON('MOSS-Studio-Technical-Details.json', {
@@ -347,31 +497,44 @@ $('export-details').onclick = () => downloadJSON('MOSS-Studio-Technical-Details.
   api_prompt:result.run.prompt, history:result.item
 });
 $('recheck').onclick = checkConnection;
-$('source-file').onchange = async event => {
-  const file=event.target.files[0]; if(!file || uploading) return;
-  uploading=true; updateGenerate(); $('source-file').disabled=true; $('remove-source').disabled=true;
-  $('upload-status').textContent='Uploading to your ComfyUI server…';
+async function changeSource(getFile,doc) {
+  if (uploading || checking) return;
+  uploading = true; updateGenerate(); clearError();
+  $('source-file').disabled = true;
+  $('remove-source').disabled = true;
+  $('upload-status').textContent = 'Preparing source…';
   try {
-    const extension=({ 'image/png':'png','image/jpeg':'jpg','image/webp':'webp' })[file.type];
-    if(!extension) throw new Error('Choose a PNG, JPG or WebP image.');
-    if(file.size>32*1024*1024) throw new Error('Choose an image smaller than 32 MB.');
-    // Decode first so a corrupt/non-image file does not become the active source.
-    const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
-    const sourceWidth=bitmap.width,sourceHeight=bitmap.height; bitmap.close();
-    const data=new FormData(); data.append('image',file,`moss-studio-${crypto.randomUUID()}.${extension}`);
+    const file = await getFile();
+    validateSource(file);
+    const extension = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[file.type];
+    const bitmap = await createImageBitmap(file,{imageOrientation:'from-image'});
+    const width = bitmap.width, height = bitmap.height; bitmap.close();
+    const data = new FormData();
+    data.append('image',file,`moss-studio-${uniqueID()}.${extension}`);
     data.append('type','input'); data.append('overwrite','false');
+    $('upload-status').textContent = 'Uploading to your ComfyUI server…';
     const uploaded=await request('/upload/image',{method:'POST',body:data,signal:AbortSignal.timeout(120000)});
-    if(!uploaded.name || typeof uploaded.name!=='string') throw new Error('ComfyUI did not return an uploaded image filename.');
-    state.source_image=uploaded.subfolder ? `${uploaded.subfolder}/${uploaded.name}` : uploaded.name;
-    state.source_width=sourceWidth; state.source_height=sourceHeight;
-    $('source_image').value=state.source_image;
-    // LoadImage's combo list is dynamic: refresh it after the upload.
+    if (!uploaded.name || typeof uploaded.name !== 'string') throw new Error('ComfyUI did not return an image filename.');
+    const name=uploaded.subfolder ? uploaded.subfolder+'/'+uploaded.name : uploaded.name;
     Object.assign(schema,await request('/object_info/LoadImage'));
-    $('upload-status').textContent=`Uploaded · ${sourceWidth} × ${sourceHeight}. Preview shows the selected crop/stretch.`;
-    saveLocal(); updateMode(); clearError(); revalidate();
-  } catch(error) { $('upload-status').textContent='Could not finish uploading. Choose the image again to retry.'; showError(error); }
-  finally { uploading=false; $('source-file').disabled=false; $('remove-source').disabled=false; event.target.value=''; updateGenerate(); }
+    useSettings({...(doc?.settings || readForm()),mode:'img2img',source_image:name,source_width:width,source_height:height},
+      doc?.randomize ?? $('randomize').checked);
+    $('upload-status').textContent=`Uploaded · ${width} × ${height}. Preview shows the selected fit.`;
+    $('source-panel').scrollIntoView?.({block:'nearest'});
+  } catch (error) { $('upload-status').textContent='Upload failed. Try choosing the source again.'; showError(error); }
+  finally { uploading=false; $('source-file').disabled=false; $('remove-source').disabled=false; updateGenerate(); }
+}
+$('source-file').onchange = async event => {
+  const file=event.target.files[0];
+  if (file) await changeSource(() => file);
+  event.target.value='';
 };
+$('use-source').onclick = () => {
+  if (!result?.images[selected]) return;
+  const image=result.images[selected];
+  return changeSource(() => imageBlob(image));
+};
+
 $('remove-source').onclick=()=>{
   state.source_image='';state.source_width=0;state.source_height=0;$('source_image').value='';
   $('upload-status').textContent='Source removed from this project. The uploaded file remains in ComfyUI/input.';
@@ -394,18 +557,81 @@ $('lightbox').onclick = event => { if (event.target === $('lightbox')) $('lightb
 $('result-image').onerror = () => showError('The saved image could not be loaded. It may have been moved or deleted from ComfyUI/output.');
 $('comfy-link').href = apiPath('/') || '/';
 
-async function init() {
-  try {
-    graph = await request('/moss-studio/workflow.json'); original = defaults(graph);
-    const saved = stored(localStorage,STORE);
-    // Preserve the original prompt/model/sampling settings, with an explicit small first-test canvas.
-    applyState(saved?.settings || {...original,width:768,height:768});
-    $('randomize').checked = Boolean(saved?.randomize);
-    await checkConnection(); connectSocket();
-    const run = stored(sessionStorage,JOB);
-    if (run?.prompt_id && run.settings) track(run);
-  } catch (error) {
-    setConnection(false,'Could not open Studio'); notice('Could not load the bundled workflow. Restart ComfyUI and reload this page.',true); showError(error);
+function setTheme(value) {
+  const theme = value === 'light' ? 'light' : 'dark';
+  document.documentElement?.setAttribute('data-theme',theme);
+  $('theme').textContent = theme === 'light' ? 'Dark theme' : 'Light theme';
+  $('theme').setAttribute('aria-pressed',String(theme === 'light'));
+}
+function openRun(run,images) {
+  const settings=validateSettings({...original,...run.settings});
+  let workflow = patchGraph(graph,settings), prompt;
+  if (settings.mode==='img2img') workflow=imageToImageGraph(workflow,settings);
+  try { prompt=compileWorkflow(graph,settings,schema).prompt; } catch { /* The local model list may have changed. */ }
+  clearError(); showResult({images},{...run,settings,workflow,prompt});
+  $('canvas').scrollIntoView?.({block:'nearest'});
+}
+function shortcuts(event) {
+  if (event.defaultPrevented || event.isComposing || event.altKey || document.querySelector('dialog[open]')) return;
+  const key=event.key.toLowerCase(), mod=event.ctrlKey || event.metaKey;
+
+  if (mod && !event.shiftKey && ['enter','s','o'].includes(key)) {
+    event.preventDefault();
+    if (event.repeat) return;
+    if (key==='enter') { if (!$('generate').disabled) form.requestSubmit(); }
+    else $(key==='s' ? 'save-project' : 'load-project').click();
+    return;
+  }
+  if (mod || event.shiftKey || event.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (key==='/') { event.preventDefault(); $('prompt').focus(); }
+  else if (result?.images.length>1 && ['arrowleft','arrowright'].includes(key)) {
+    event.preventDefault();
+    const count=result.images.length;
+    selectImage((selected+(key==='arrowright'?1:-1)+count)%count);
   }
 }
+async function init() {
+  updateGenerate();
+  try {
+    setTheme(stored(localStorage,THEME));
+    $('theme').onclick=()=>{
+      const preference=$('theme').getAttribute('aria-pressed')==='true'?'dark':'light';
+      setTheme(preference); persist(localStorage,THEME,preference);
+    };
+    graph=await request('/moss-studio/workflow.json'); original=defaults(graph);
+    library=createLibrary({imageURL,readForm,openRun,showError,storage:localStorage,
+      applySettings: value=>{
+        if (uploading || checking) throw new Error('Wait for the current check or upload to finish.');
+        if (Object.hasOwn(value,'seed')) {
+          useSettings(validateSettings({...original,...value}),false);
+          $('model').scrollIntoView?.({block:'nearest'});
+        } else {
+          useSettings({...readForm(),...value},$('randomize').checked);
+          $('prompt').focus();
+        }
+      }});
+    const saved=stored(localStorage,STORE);
+    applyState(saved?.settings || {...original,width:768,height:768});
+    $('randomize').checked=Boolean(saved?.randomize);
+    await checkConnection();
+    try { connectSocket(); } catch { /* Job status also works over HTTP. */ }
+    document.addEventListener?.('keydown',shortcuts);
+    globalThis.addEventListener?.('storage',event=>library?.refresh(event.key));
+    const tab=stored(sessionStorage,JOB), pending=stored(localStorage,PENDING);
+    const run=tab && !tab.completed ? tab : pending || tab;
+    if (run?.prompt_id && run.settings) {
+      if (!run.workflow) {
+        try { Object.assign(run,compileWorkflow(graph,run.settings,schema)); }
+        catch {
+          run.workflow=patchGraph(graph, run.settings);
+          if (run.settings.mode==='img2img') run.workflow=imageToImageGraph(run.workflow,run.settings);
+        }
+      }
+      track(run);
+    }
+  } catch(error) {
+    setConnection(false,'Could not open Studio'); notice('Could not open Studio. Restart ComfyUI and reload this page.',true); showError(error);
+  }
+}
+
 init();

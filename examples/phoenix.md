@@ -41,6 +41,6 @@ The supplied example PNG is 2048 × 1152. Not every advanced setting is visible 
 
 ## Load the starter preset
 
-Download [phoenix-starter.json](phoenix-starter.json), then click **Open project** in MOSS Studio and select it. The preset uses this prompt with **1344 × 768**, **50 steps**, **CFG 3**, **Euler / sgm_uniform**, **denoise 1** and **seed 42**. Select installed filenames for your model, encoder and VAE if they differ.
+Download [phoenix-starter.json](phoenix-starter.json), then click **Open project or workflow** in MOSS Studio and select it. The preset uses this prompt with **1344 × 768**, **50 steps**, **CFG 3**, **Euler / sgm_uniform**, **denoise 1** and **seed 42**. Select installed filenames for your model, encoder and VAE if they differ.
 
 This is a convenient starting point, not an exact export of the displayed render. For a first memory test, reduce the size to 768 × 768 and keep one image. For settings closer to the screenshot, set 2560 × 1440 and 100 steps after confirming the render fits your machine.

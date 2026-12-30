@@ -32,6 +32,8 @@ Use a separate Python environment for isolated tests. Do not install development
 
 The tests stub ComfyUI node schemas, its queue and the browser DOM/HTTP APIs. Passing them does not run MOSS inference. Verify meaningful runtime changes in a real ComfyUI installation as well.
 
+For optional headless browser coverage, see [validation](docs/VALIDATION.md). The automated workflow runs the dependency-light checks and package verification on GitHub. Issue templates and CI configuration are included for maintainers of active copies.
+
 ## Verify a runtime change
 
 Install one copy in `custom_nodes/moss_studio`, restart ComfyUI and open `/moss-studio`. Check text-to-image generation, editable width/height/steps, result downloads, project reload, graph exports and cancellation. For image-to-image changes, test upload, fit preview, strength, output dimensions and switching back to text-to-image.

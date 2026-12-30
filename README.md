@@ -1,4 +1,6 @@
-# MOSS Image Studio
+# MOSS Image Studio 1.2.0
+
+[Download the installable ZIP](https://github.com/roorem10/ComfyUI-MOSS-Studio/releases/download/v1.2.0/MOSS_Image_Studio-v1.2.0.zip) · [Installation](docs/INSTALLATION.md) · [Release notes](docs/RELEASE_v1.2.0.md)
 
 **A simple, local browser interface for generating images with MOSS in ComfyUI.**
 
@@ -6,7 +8,7 @@ Write a prompt, choose an installed model, set the image size and steps, and gen
 
 ![MOSS Image Studio showing its settings panel and a completed phoenix illustration](docs/images/EXAMPLE_UI.png)
 
-*The browser interface in use: adjustable settings on the left, completed image and downloads on the right.*
+*The owner supplied this view of v1.1.0. Version 1.2.0 adds preset controls above the prompt and history below the canvas.*
 
 ## Example result
 
@@ -24,7 +26,23 @@ Write a prompt, choose an installed model, set the image size and steps, and gen
 
 This example was supplied by the project owner after testing the interface. The elapsed time is the Studio timer for that run, including any waiting/loading; it is not a performance benchmark.
 
-**Try the prompt:** [full positive/negative prompts and example notes](examples/phoenix.md). A [Studio starter project](examples/phoenix-starter.json) is included for **Open project**. It uses the same prompt with a smaller 1344 × 768 canvas and 50 steps as a starting point; it is not an exact settings export of the pictured render.
+**Try the prompt:** [full positive/negative prompts and example notes](examples/phoenix.md). A [Studio starter project](examples/phoenix-starter.json) is included for **Open project or workflow**. It uses the same prompt with a smaller 1344 × 768 canvas and 50 steps as a starting point; it is not an exact settings export of the pictured render.
+
+## New in 1.2.0
+
+| Preset | Checkpoint | Canvas | Steps / CFG | Sampler / schedule | VAE |
+| --- | --- | --- | --- | --- | --- |
+| Quick Preview | SFT INT8 | 1024 × 1024 | 25 / 2.5 | er_sde / simple | Small |
+| Balanced | SFT INT8 | 1920 × 1088 | 50 / 3 | euler / sgm_uniform | Full |
+| Cinematic | SFT BF16 | 2560 × 1088 | 50 / 3 | euler / sgm_uniform | Full |
+
+Choose a preset to keep your prompts, seed, source and output prefix. Turn off **Random each time** for a fixed seed. Use **Open project or workflow** to import settings from the [companion workflows](https://github.com/roorem10/ComfyUI-MOSS-Image-Workflow/tree/v1.1/workflows) or a matching Studio graph.
+
+- Save named positive and negative prompt pairs. Reopen the last 30 runs in this browser and reuse their settings.
+- **Pin as A**, select another result, then drag the **Compare A/B** divider. Choose **Use as source** to start a variation from the selected result.
+- Download a whole batch as one ZIP. Save a portable image-to-image project with its source picture.
+- Switch between light and dark themes. Use Ctrl/Cmd + Enter to generate, Ctrl/Cmd + S to save settings and Ctrl/Cmd + O to open a file.
+- Follow links for missing models, check memory hints, and resume tracking the last pending job after reopening the page.
 
 ## Features
 
@@ -38,7 +56,7 @@ This example was supplied by the project owner after testing the interface. The 
 - **Save/open projects**, save a result's settings, and export its ComfyUI workflow or technical details.
 - **Browser autosave** for everyday settings.
 
-**Version 1.1.0:** tested successfully by the project owner. Image-to-image retains its Experimental label because preservation and editing quality vary with the image and settings. This is an independent community interface, not an official OpenMOSS or Comfy-Org product.
+Image-to-image is experimental. Preservation and editing quality depend on the image and settings. This is an independent community interface. See [validation notes](docs/VALIDATION.md) for the scope of testing.
 
 ## Before you install
 
@@ -50,7 +68,7 @@ Your ComfyUI installation must allow custom-node add-ons to load. Model files ar
 
 ### 1. Download and extract
 
-On this GitHub page, click the green **Code** button, then **Download ZIP**. In Windows File Explorer, right-click the downloaded ZIP and choose **Extract All…**, then **Extract**.
+Use the release ZIP above or choose **Code → Download ZIP** on the repository page. In Windows File Explorer, right-click the downloaded ZIP and choose **Extract All…**, then **Extract**.
 
 Open the extracted folder until you see `README.md`, `__init__.py`, `workflow.json`, `js` and `web` together. **That entire folder is the add-on.** The filename `__init__.py` has two underscores at the beginning and two before `.py`.
 
@@ -104,7 +122,7 @@ The bundled model choice is **SFT BF16**. If you downloaded INT8 instead, select
 
 1. Confirm the header says **ComfyUI connected**. Resolve anything listed under **Connection & model checks**.
 2. Choose **Text to image** and select an installed MOSS model.
-3. Write a prompt, or open [the phoenix starter project](examples/phoenix-starter.json) with **Open project**.
+3. Write a prompt, or open [the phoenix starter project](examples/phoenix-starter.json) with **Open project or workflow**.
 4. For an initial memory test, choose **768 × 768**, **1 image** and **50 steps**.
 5. Click **Generate image** once and wait. First-run model loading can take several minutes.
 6. Click **Download PNG** when the result appears. ComfyUI also saves the image in its output directory.
@@ -117,7 +135,7 @@ Choose **Image to image · Experimental**, upload a source picture, select the o
 
 This method uses the source image's encoded latent as the starting point for the existing MOSS sampler. It does not require an extra LoRA or community node pack. It redraws the whole image, so faces, text and other details can change. This version does not provide a mask painter or guaranteed character identity preservation.
 
-Project JSON stores the uploaded filename, not the picture itself. Keep the source image and the uploaded copy in ComfyUI's input folder if you want to reproduce the result.
+Standard projects reference the source file in `ComfyUI/input`. **Save portable project with source** embeds the image in the JSON. Share portable files only if you intend to share the full source. Download completed outputs separately.
 
 Read [the installation and usage guide](docs/INSTALLATION.md) for the complete controls, and [the research notes](docs/IMAGE_TO_IMAGE_RESEARCH.md) for community editing/control alternatives.
 
@@ -141,7 +159,7 @@ The source is buildless HTML/CSS/JavaScript plus a small Python route module. No
 
 - [Contributing and developer checks](CONTRIBUTING.md)
 - [Validation and the owner-supplied example](docs/VALIDATION.md)
-- [How to put this project on GitHub](docs/PUBLISHING.md)
+- [Packaging and publication](docs/PUBLISHING.md)
 - [Release notes](CHANGELOG.md)
 
 No model weights are included. The source code is provided under the [MIT license](LICENSE); separately installed ComfyUI, model weights and other upstream components keep their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).

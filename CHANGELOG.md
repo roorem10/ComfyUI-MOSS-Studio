@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — 2026-12-30
+
+- Added Quick Preview, Balanced and Cinematic presets, compatible graph import and accurate export labels.
+- Added prompt pairs, 30-run local history, A/B comparison, output reuse, optional portable projects and batch ZIPs.
+- Added light theme, keyboard shortcuts, missing-model links, workload warnings and pending-job recovery across tab closure.
+- Restored issue templates and automated checks. Updated release packaging, installation instructions and validation coverage.
+- Kept the original graph ID and support for version 1 projects.
+
 ## 1.1.0 — 2026-10-21
 
 First GitHub-ready release of the locally tested MOSS Image Studio interface.
@@ -14,7 +22,7 @@ First GitHub-ready release of the locally tested MOSS Image Studio interface.
 - Queue/progress tracking, scoped cancellation, previews and downloads.
 - Save/open projects, exact result-settings saves, workflow exports and technical details.
 - Owner-supplied interface and output screenshots, showcase prompt and loadable starter preset.
-- Beginner installation instructions, project license, contribution guide, issue templates, CI and release packaging.
+- Beginner installation instructions, project license, contribution guide and release packaging.
 
 ### Validation
 

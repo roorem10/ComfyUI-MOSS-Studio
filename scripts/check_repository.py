@@ -10,7 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def check():
     for name in ["__init__.py", "workflow.json", "README.md", "LICENSE", "web/index.html",
-                 "web/app.mjs", "web/workflow.mjs", "js/moss_studio.js"]:
+                 "web/app.mjs", "web/workflow.mjs", "js/moss_studio.js",
+                 "web/style.css", "web/files.mjs", "web/library.mjs", "web/library.css",
+                 ".github/workflows/checks.yml", ".github/ISSUE_TEMPLATE/bug.md",
+                 ".github/ISSUE_TEMPLATE/idea.md", ".gitignore", ".gitattributes",
+                 "tests/browser_smoke.py", "scripts/package_release.py"]:
         if not (ROOT / name).is_file():
             raise ValueError(f"Missing release file: {name}")
     for path in sorted(ROOT.rglob("*.md")):
@@ -37,6 +41,18 @@ def check():
     version = re.search(r'^version = "([^"]+)"', metadata, re.M).group(1)
     if f"v{version}" not in html or f'__version__ = "{version}"' not in (ROOT / "__init__.py").read_text(encoding="utf-8"):
         raise ValueError("Version mismatch between metadata, entry point and UI")
+    entry = (ROOT / "__init__.py").read_text(encoding="utf-8")
+    assets = {p.name for p in (ROOT / "web").iterdir() if p.suffix in {".mjs", ".css"}}
+    for asset in assets:
+        if f'"{asset}"' not in entry:
+            raise ValueError(f"Missing asset in the route allowlist: {asset}")
+    for path in (ROOT / "web").glob("*.mjs"):
+        for name in re.findall(r"""from ['"]\./([^'"]+)['"]""", path.read_text(encoding="utf-8")):
+            if name not in assets:
+                raise ValueError(f"Missing local module: {name}")
+    for name in ["README.md", "CHANGELOG.md", "START_HERE.html", "web/app.mjs", "docs/INSTALLATION.md", f"docs/RELEASE_v{version}.md"]:
+        if version not in (ROOT / name).read_text(encoding="utf-8"):
+            raise ValueError(f"Missing version {version} in {name}")
     graph = json.loads((ROOT / "workflow.json").read_text(encoding="utf-8"))
     project = json.loads((ROOT / "examples/phoenix-starter.json").read_text(encoding="utf-8"))
     if project["format"] != "moss-studio-project" or project["workflow_id"] != graph["id"]:

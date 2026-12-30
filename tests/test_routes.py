@@ -54,7 +54,7 @@ class RoutesTest(unittest.IsolatedAsyncioTestCase):
             sys.modules["server"] = self.previous_server
 
     async def test_serves_page_workflow_and_modules(self):
-        for path in ["/moss-studio", "/moss-studio/", "/moss-studio/assets/app.mjs", "/moss-studio/assets/style.css", "/moss-studio/assets/workflow.mjs"]:
+        for path in ["/moss-studio", "/moss-studio/", "/moss-studio/assets/app.mjs", "/moss-studio/assets/style.css", "/moss-studio/assets/workflow.mjs", "/moss-studio/assets/library.css", "/moss-studio/assets/library.mjs", "/moss-studio/assets/files.mjs"]:
             response = await self.client.get(path)
             self.assertEqual(response.status, 200, path)
         response = await self.client.get("/moss-studio/workflow.json")

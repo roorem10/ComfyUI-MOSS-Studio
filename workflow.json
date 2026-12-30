@@ -1,6 +1,6 @@
 {
   "id": "0367da29-31a7-4e90-8e0e-3c5f43a6a146",
-  "revision": 0,
+  "revision": 1,
   "last_node_id": 20,
   "last_link_id": 23,
   "nodes": [
@@ -20,13 +20,13 @@
       "mode": 0,
       "inputs": [],
       "outputs": [],
-      "title": "START HERE — NATIVE MOSS / ALL FOUR CHECKPOINTS",
+      "title": "MOSS Studio v1.2.0 · Getting started",
       "properties": {},
       "widgets_values": [
-        "MOSS-IMAGE — UNIVERSAL NATIVE COMFYUI WORKFLOW\n\nNOT the old MOSSImageHFLoader. This workflow uses built-in loaders and a SINGLE diffusion-model dropdown for switching:\n • moss_image_sft_int8_convrot.safetensors (5.41 GB)\n • moss_image_sft_bf16.safetensors (10.2 GB)\n • moss_image_base_int8_convrot.safetensors (5.41 GB)\n • moss_image_base_bf16.safetensors (10.2 GB)\n\nDownload chosen variants from https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models\nAll four share the SAME text encoder and VAE; download once:\n • text_encoders/qwen3.5_9b_w4a8_gptq.safetensors (7.34 GB)\n • vae/flux2-vae.safetensors (~0.34 GB)\nAlternative text encoder: qwen3.5_9b_int8_convrot.safetensors (9.75 GB).\n\nPut files in the folders under your ComfyUI Desktop shared models path:\n <YOUR_COMFYUI_MODELS_DIRECTORY>/\n\nCORE VERSION: Native MOSS support was merged 2026-10-16 and may not be in your installed Desktop release. UPDATE core to a build containing PR #17095 before trying to run this JSON. No custom plugin required once core is new enough.\n\nIMPORTANT SAMPLER FIX: Use ModelSamplingAuraFlow shift=5; the older SD3 node can generate pure noise with native MOSS weights. Do not substitute SD3.\n\nHOW TO SWITCH MODELS: On the UNETLoader titled '01 MOSS MODEL', choose any installed Base/SFT INT8/BF16 .safetensors. The prompt, text encoder, VAE and sampler stay connected.\n\nSTART LOW: 768x768 x1, leave other defaults; 1024x1024 for full quality. ~50 steps recommended. SLG single layer '22' and empty negative prompt by default. Paste layout JSON directly into positive prompt to experiment with guided compositions.\n\nINT8 + W4A8 is a starting point for RTX 5080 16GB + 32GB RAM, not a memory guarantee. Close other GPU-heavy programs; offloading may be slow.\n\nSource: https://github.com/Comfy-Org/ComfyUI/pull/17095 and https://huggingface.co/Comfy-Org/MOSS-Image\n"
+        "MOSS IMAGE STUDIO\n\nThis graph uses native ComfyUI nodes. Use a core with MOSS support and select your installed files in the three loaders.\n\n01 · Choose an installed SFT or Base checkpoint, in INT8 or BF16.\n02 · Select the Qwen 3.5 encoder and keep the type set to moss_image.\n03 · Choose the matching FLUX.2 VAE.\n\nStudio presets\nQuick Preview uses the small VAE. Balanced and Cinematic use the full VAE. Check the loaded settings before running the workflow.\n\nIf memory is tight, try 768 × 768 with one image and an INT8 checkpoint. Use the same seed when comparing models.\n\nImage-to-image requires the source file in ComfyUI/input. Studio portable projects can include a copy.\n\nhttps://huggingface.co/Comfy-Org/MOSS-Image\nhttps://github.com/roorem10/ComfyUI-MOSS-Studio"
       ],
       "widgets_values_named": {
-        "text": "MOSS-IMAGE — UNIVERSAL NATIVE COMFYUI WORKFLOW\n\nNOT the old MOSSImageHFLoader. This workflow uses built-in loaders and a SINGLE diffusion-model dropdown for switching:\n • moss_image_sft_int8_convrot.safetensors (5.41 GB)\n • moss_image_sft_bf16.safetensors (10.2 GB)\n • moss_image_base_int8_convrot.safetensors (5.41 GB)\n • moss_image_base_bf16.safetensors (10.2 GB)\n\nDownload chosen variants from https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models\nAll four share the SAME text encoder and VAE; download once:\n • text_encoders/qwen3.5_9b_w4a8_gptq.safetensors (7.34 GB)\n • vae/flux2-vae.safetensors (~0.34 GB)\nAlternative text encoder: qwen3.5_9b_int8_convrot.safetensors (9.75 GB).\n\nPut files in the folders under your ComfyUI Desktop shared models path:\n <YOUR_COMFYUI_MODELS_DIRECTORY>/\n\nCORE VERSION: Native MOSS support was merged 2026-10-16 and may not be in your installed Desktop release. UPDATE core to a build containing PR #17095 before trying to run this JSON. No custom plugin required once core is new enough.\n\nIMPORTANT SAMPLER FIX: Use ModelSamplingAuraFlow shift=5; the older SD3 node can generate pure noise with native MOSS weights. Do not substitute SD3.\n\nHOW TO SWITCH MODELS: On the UNETLoader titled '01 MOSS MODEL', choose any installed Base/SFT INT8/BF16 .safetensors. The prompt, text encoder, VAE and sampler stay connected.\n\nSTART LOW: 768x768 x1, leave other defaults; 1024x1024 for full quality. ~50 steps recommended. SLG single layer '22' and empty negative prompt by default. Paste layout JSON directly into positive prompt to experiment with guided compositions.\n\nINT8 + W4A8 is a starting point for RTX 5080 16GB + 32GB RAM, not a memory guarantee. Close other GPU-heavy programs; offloading may be slow.\n\nSource: https://github.com/Comfy-Org/ComfyUI/pull/17095 and https://huggingface.co/Comfy-Org/MOSS-Image\n"
+        "text": "MOSS IMAGE STUDIO\n\nThis graph uses native ComfyUI nodes. Use a core with MOSS support and select your installed files in the three loaders.\n\n01 · Choose an installed SFT or Base checkpoint, in INT8 or BF16.\n02 · Select the Qwen 3.5 encoder and keep the type set to moss_image.\n03 · Choose the matching FLUX.2 VAE.\n\nStudio presets\nQuick Preview uses the small VAE. Balanced and Cinematic use the full VAE. Check the loaded settings before running the workflow.\n\nIf memory is tight, try 768 × 768 with one image and an INT8 checkpoint. Use the same seed when comparing models.\n\nImage-to-image requires the source file in ComfyUI/input. Studio portable projects can include a copy.\n\nhttps://huggingface.co/Comfy-Org/MOSS-Image\nhttps://github.com/roorem10/ComfyUI-MOSS-Studio"
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -78,7 +78,14 @@
       ],
       "title": "01 · MOSS MODEL — SWITCH BASE / SFT / INT8 / BF16",
       "properties": {
-        "Node name for S&R": "UNETLoader"
+        "Node name for S&R": "UNETLoader",
+        "models": [
+          {
+            "name": "moss_image_sft_bf16.safetensors",
+            "directory": "diffusion_models",
+            "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_bf16.safetensors"
+          }
+        ]
       },
       "widgets_values": [
         "moss_image_sft_bf16.safetensors",
@@ -145,9 +152,16 @@
           ]
         }
       ],
-      "title": "02 · QWEN3.5 TEXT ENCODER — W4A8 FOR LOWER VRAM",
+      "title": "02 · Qwen 3.5 text encoder",
       "properties": {
-        "Node name for S&R": "CLIPLoader"
+        "Node name for S&R": "CLIPLoader",
+        "models": [
+          {
+            "name": "qwen3.5_9b_w4a8_gptq.safetensors",
+            "directory": "text_encoders",
+            "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors"
+          }
+        ]
       },
       "widgets_values": [
         "qwen3.5_9b_w4a8_gptq.safetensors",
@@ -198,7 +212,14 @@
       ],
       "title": "03 · FLUX.2 VAE",
       "properties": {
-        "Node name for S&R": "VAELoader"
+        "Node name for S&R": "VAELoader",
+        "models": [
+          {
+            "name": "flux2-vae.safetensors",
+            "directory": "vae",
+            "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/vae/flux2-vae.safetensors"
+          }
+        ]
       },
       "widgets_values": [
         "flux2-vae.safetensors"
@@ -259,7 +280,7 @@
           ]
         }
       ],
-      "title": "Shift 5 · AuraFlow (NOT SD3; prevents noise issue)",
+      "title": "AuraFlow · Shift 5 · flow",
       "properties": {
         "Node name for S&R": "ModelSamplingAuraFlow"
       },
@@ -341,7 +362,7 @@
           ]
         }
       ],
-      "title": "Negative-branch layer skip · 22 (blank = off)",
+      "title": "Negative branch · Layer guidance",
       "properties": {
         "Node name for S&R": "SkipLayerGuidanceDiTSimple"
       },
@@ -400,7 +421,7 @@
           ]
         }
       ],
-      "title": "Positive prompt / paste JSON layout here",
+      "title": "Positive prompt",
       "properties": {
         "Node name for S&R": "CLIPTextEncode"
       },
@@ -453,7 +474,7 @@
           ]
         }
       ],
-      "title": "Negative prompt · leave empty to start",
+      "title": "Negative prompt (optional)",
       "properties": {
         "Node name for S&R": "CLIPTextEncode"
       },
@@ -518,7 +539,7 @@
           ]
         }
       ],
-      "title": "Test resolution: 768x768 · final 1024x1024",
+      "title": "2560 × 1088 · Batch 1",
       "properties": {
         "Node name for S&R": "EmptyFlux2LatentImage"
       },
@@ -637,7 +658,7 @@
           ]
         }
       ],
-      "title": "50 steps · CFG 3 · Euler / sgm_uniform",
+      "title": "50 steps · CFG 3 · euler / sgm_uniform",
       "properties": {
         "Node name for S&R": "KSampler"
       },

@@ -1,38 +1,38 @@
-# Validation
+# Validation for v1.2.0
 
-## Owner testing
-
-On October 21, 2026, the project owner reported that testing had concluded and everything worked. The owner then supplied an interface screenshot and an example image for the release documentation.
-
-The interface screenshot documents a completed **Text to image** run using **MOSS Image SFT BF16**, **2560 × 1440**, **100 steps** and **one image**. It shows **8:24 elapsed**. That is the interface timer for a particular run, including any waiting/loading, not a controlled speed benchmark. The supplied example PNG is **2048 × 1152**. Both files are included as provided.
-
-The screenshot does not expose every advanced setting. The example prompt supplied during testing is included, but the starter project deliberately uses smaller settings and seed 42. It is not an exact export of that run. No exact visual reproduction is promised from the starter preset.
-
-## Automated checks
+## Test coverage
 
 | Check | Coverage |
 | --- | --- |
-| 16 workflow-adapter tests | Original graph links, mapped settings/seeds, missing components, invalid inputs, output/error history, image-to-image branch, export consistency, resizing, batches, strength and returning to text-to-image |
-| 1 application integration test | Simulated DOM/HTTP initialization, upload, image-to-image request submission, result display and switching back to text-to-image |
-| 6 Python route tests | Serving assets/workflow, rejecting unexpected asset paths, scoped pending/running cancellation, missing-ID rejection and older-core fallback |
-| Repository check | Documentation/image links, HTML control references, source layout, version consistency and example preset format |
+| JavaScript | Preset settings, importing compatible graphs, export labels, input checks, graph connections, image-to-image, history, prompt pairs, batch ZIPs and portable files |
+| Python routes | Page and asset serving, workflow delivery, scoped job cancellation and older-queue fallback |
+| Browser | Simulated ComfyUI, presets, missing-model links, saved prompts, project import, batch downloads, A/B comparison, pending-job recovery, image reuse, theme and keyboard controls |
+| Repository and package | Local document links, assets, version consistency, starter project, issue templates, workflow configuration, installable ZIP and SHA-256 |
 
-GitHub Actions runs the automated checks on pushes and pull requests. A workflow file is included; the project must be uploaded to GitHub before a hosted CI run can occur.
+## Run the checks
 
-## Limits
+Use Node.js 20+ and Python 3.10+ in an isolated development environment.
 
-Automated tests use schema and queue fixtures. They do not load model weights, use a GPU or replace live ComfyUI testing. The owner report and example establish successful use on the owner's setup; they do not establish every model, operating system or driver combination.
-
-Image-to-image uses a source latent and reduced denoise. It retains an Experimental label because identity, fine details and prompt adherence vary. There is no mask painter or separately trained general instruction-editing model bundled in this release.
-
-## Re-run
-
-From the repository root:
-
-```bash
+```sh
+python -m pip install -r requirements-dev.txt
 node --test tests/*.test.mjs
-python -m unittest discover -s tests -p "test_*.py" -v
-python scripts/check_repository.py
+python -B -m unittest discover -s tests -p "test_*.py" -v
+python -B scripts/check_repository.py
+python -B scripts/package_release.py --output dist
 ```
 
-Python's route tests require the aiohttp package already supplied by ComfyUI or installed separately using `requirements-dev.txt`. Normal installation of the add-on does not require running these development commands.
+GitHub Actions runs these checks on pushes and pull requests when enabled. For the optional end-to-end browser check, install Playwright in your development environment.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python -B tests/browser_smoke.py
+```
+
+Set `CHROMIUM_PATH` if you want to use an existing Chromium binary. Normal Studio use requires none of these development packages.
+
+## Scope
+
+The browser suite exercises the actual Studio UI with simulated HTTP responses. The Python tests serve real local routes against a stub ComfyUI queue. These tests do not measure GPU memory, inference performance or visual quality. For a local acceptance test, try a 768 × 768 image, compare two seeds and reuse one result as an image-to-image source.
+
+The owner reported successful testing of v1.1.0 on October 21, 2026. The earlier screenshot shows SFT BF16 at 2560 × 1440, 100 steps and 8:24 elapsed. The example PNG is 2048 × 1152. The starter uses seed 42 at 1344 × 768 with 50 steps. It is a starting point for experimentation.
